@@ -9,7 +9,7 @@ const schema = z.object({
   FIREBASE_PROJECT_ID: z.string().min(1),
   FIREBASE_CLIENT_EMAIL: z.string().min(1),
   FIREBASE_PRIVATE_KEY: z.string().min(1),
-  FIREBASE_STORAGE_BUCKET: z.string().min(1),
+  FIREBASE_STORAGE_BUCKET: z.string().optional(), // not used: images are stored in Firestore
 });
 
 const parsed = schema.safeParse(process.env);
