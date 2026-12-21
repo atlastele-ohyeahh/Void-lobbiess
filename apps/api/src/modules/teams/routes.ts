@@ -2,7 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { FieldValue, type DocumentReference, type Transaction } from 'firebase-admin/firestore';
 import { TEAM_MAX_SIZE, teamCreateSchema, teamInviteSchema } from '@void/shared';
-import { bucket, db } from '../../lib/firebaseAdmin.js';
+import { db } from '../../lib/firebaseAdmin.js';
+import { validateImageDataUrl } from '../../lib/image.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
@@ -84,19 +85,13 @@ teamsRouter.patch('/:id', validateBody(z.object({ name: teamCreateSchema.shape.n
   } catch (e) { next(e); }
 });
 
-teamsRouter.put('/:id/logo', validateBody(z.object({ path: z.string().max(200) })), async (req, res, next) => {
+teamsRouter.put('/:id/logo', validateBody(z.object({ image: z.string().max(40_000) })), async (req, res, next) => {
   try {
-    const id = String(req.params.id);
-    const { path } = req.body as { path: string };
-    const snap = await db.doc(`teams/${id}`).get();
+    const snap = await db.doc(`teams/${String(req.params.id)}`).get();
     if (!snap.exists) throw notFound('Team not found');
     if (snap.data()!.captainId !== req.user!.uid) throw forbidden('Only the captain can change the logo');
-    if (!new RegExp(`^teams/${id}/[\\w.\\-]+$`).test(path)) throw badRequest('Invalid logo path');
-    const [exists] = await bucket.file(path).exists();
-    if (!exists) throw badRequest('Upload not found. Try uploading again.');
-    const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media`;
-    await snap.ref.update({ logoURL: url });
-    res.json({ logoURL: url });
+    await snap.ref.update({ logoURL: validateImageDataUrl((req.body as { image: string }).image) });
+    res.json({ ok: true });
   } catch (e) { next(e); }
 });
 
