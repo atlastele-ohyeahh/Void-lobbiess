@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/app/AuthProvider';
 import { api } from '@/lib/api';
-import { extOf, uploadImage } from '@/lib/upload';
+import { imageToDataUrl } from '@/lib/upload';
 
 export default function Profile() {
   const { profile, user, refreshProfile } = useAuth();
@@ -32,9 +32,7 @@ export default function Profile() {
     if (!f || !user) return;
     setBusy(true);
     try {
-      const path = `avatars/${user.uid}/${Date.now()}.${extOf(f)}`;
-      await uploadImage(path, f);
-      await api('/users/me/avatar', { method: 'PATCH', body: { path } });
+      await api('/users/me/avatar', { method: 'PUT', body: { image: await imageToDataUrl(f, 160) } });
       await refreshProfile(); toast.success('Photo updated');
     } catch (x) { toast.error((x as Error).message); } finally { setBusy(false); if (fileRef.current) fileRef.current.value = ''; }
   }
