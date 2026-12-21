@@ -1,13 +1,7 @@
-
 name: Make Superadmin
 
 on:
   workflow_dispatch:
-    inputs:
-      email:
-        description: Registered account email to promote
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -20,15 +14,15 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 20
 
       - run: npm install
 
-      - name: Promote registered account
+      - name: Promote account
         env:
           FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
           FIREBASE_CLIENT_EMAIL: ${{ secrets.FIREBASE_CLIENT_EMAIL }}
           FIREBASE_PRIVATE_KEY: ${{ secrets.FIREBASE_PRIVATE_KEY }}
-          CORS_ORIGINS: https://zesty-enchantment-production.up.railway.app
+          CORS_ORIGINS: https://example.com
           TARGET_EMAIL: ayuintech@gmail.com
         run: npm run make-superadmin -w @void/api -- "$TARGET_EMAIL"
