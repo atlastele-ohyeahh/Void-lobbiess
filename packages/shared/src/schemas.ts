@@ -28,7 +28,6 @@ export const tournamentInputSchema = z
     maxParticipants: z.number().int().min(2).max(500),
     matchCount: z.number().int().min(1).max(30),
     maps: z.array(z.string().trim().min(2).max(30)).min(1).max(10),
-    bannerPath: z.string().regex(/^banners\/[\w.\-]+$/).nullable().optional(),
     scoring: scoringConfigSchema.optional(),
   })
   .refine((v) => new Date(v.registrationOpensAt) < new Date(v.registrationClosesAt), {
@@ -89,3 +88,4 @@ export const certificateIssueSchema = z.object({
   kind: z.enum(['winner', 'runnerup', 'mvp', 'participant']),
   uid: z.string().min(1),
 });
+
