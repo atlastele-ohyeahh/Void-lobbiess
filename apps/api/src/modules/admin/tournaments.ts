@@ -2,10 +2,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { DEFAULT_SCORING, EVENT_STATUSES, tournamentInputSchema, type TournamentInput } from '@void/shared';
-import { bucket, db } from '../../lib/firebaseAdmin.js';
+import { db } from '../../lib/firebaseAdmin.js';
 import { validateBody } from '../../middleware/validate.js';
 import { audit } from '../../lib/audit.js';
-import { badRequest, conflict, notFound } from '../../lib/errors.js';
+import { conflict, notFound } from '../../lib/errors.js';
 import { publicTournament } from '../tournaments/routes.js';
 
 export const adminTournamentsRouter = Router();
@@ -20,13 +20,7 @@ const ALLOWED: Record<string, string[]> = {
 };
 
 async function toDoc(input: TournamentInput, isCreate: boolean) {
-  let bannerURL: string | null | undefined;
-  if (input.bannerPath) {
-    const [exists] = await bucket.file(input.bannerPath).exists();
-    if (!exists) throw badRequest('Banner upload not found. Upload it again.');
-    bannerURL = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(input.bannerPath)}?alt=media`;
-  } else if (input.bannerPath === null) bannerURL = null;
-  const { bannerPath: _bp, scoring, ...rest } = input;
+  const { scoring, ...rest } = input;
   return {
     ...rest,
     nameLower: input.name.toLowerCase(),
@@ -34,7 +28,6 @@ async function toDoc(input: TournamentInput, isCreate: boolean) {
     registrationClosesAt: Timestamp.fromDate(new Date(input.registrationClosesAt)),
     startsAt: Timestamp.fromDate(new Date(input.startsAt)),
     ...(scoring ? { scoring } : isCreate ? { scoring: DEFAULT_SCORING } : {}),
-    ...(bannerURL !== undefined ? { bannerURL } : {}),
   };
 }
 
