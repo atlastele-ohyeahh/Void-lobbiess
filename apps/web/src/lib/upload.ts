@@ -1,14 +1,17 @@
-import { getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage';
-import { getFirebaseApp } from './firebase';
-
-const MAX = 2 * 1024 * 1024;
-
-/** Client-side checks for a friendly error. Storage rules enforce the same limits on the server side. */
-export async function uploadImage(path: string, file: File, maxBytes = MAX): Promise<string> {
-  if (!file.type.startsWith('image/')) throw new Error('Choose an image file (PNG, JPG or WebP).');
-  if (file.size > maxBytes) throw new Error(`Image is too large. Maximum ${Math.round(maxBytes / 1024 / 1024)} MB.`);
-  const r = ref(getStorage(getFirebaseApp()), path);
-  await uploadBytes(r, file, { contentType: file.type });
-  return getDownloadURL(r);
+/**
+ * Shrinks a picture in the browser to a small square JPEG and returns it as a data URL.
+ * Avatars and team logos are stored directly in Firestore, so no paid file storage is needed.
+ */
+export async function imageToDataUrl(file: File, size = 160): Promise<string> {
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') throw new Error('Choose a PNG, JPG or WebP picture.');
+  if (file.size > 15 * 1024 * 1024) throw new Error('That picture is too large. Choose one under 15 MB.');
+  const bitmap = await createImageBitmap(file).catch(() => { throw new Error('Could not read that picture.'); });
+  const side = Math.min(bitmap.width, bitmap.height);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+  ctx.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.8);
 }
-export const extOf = (f: File) => (f.type.split('/')[1] ?? 'png').replace('jpeg', 'jpg').replace(/[^\w]/g, '');
