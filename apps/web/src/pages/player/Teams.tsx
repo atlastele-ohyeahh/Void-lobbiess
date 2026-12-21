@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useAuth } from '@/app/AuthProvider';
 import { useAsync } from '@/hooks/useAsync';
 import { api } from '@/lib/api';
-import { extOf, uploadImage } from '@/lib/upload';
+import { imageToDataUrl } from '@/lib/upload';
 import { fmtDateTime } from '@/lib/format';
 import type { TeamView } from '@/lib/types';
 
@@ -91,9 +91,7 @@ function TeamDetail({ teamId, onChanged }: { teamId: string; onChanged: () => vo
   async function logo(f?: File) {
     if (!f) return;
     await act(async () => {
-      const path = `teams/${teamId}/${Date.now()}.${extOf(f)}`;
-      await uploadImage(path, f);
-      await api(`/teams/${teamId}/logo`, { method: 'PUT', body: { path } });
+      await api(`/teams/${teamId}/logo`, { method: 'PUT', body: { image: await imageToDataUrl(f, 160) } });
     }, 'Logo updated');
     if (fileRef.current) fileRef.current.value = '';
   }
