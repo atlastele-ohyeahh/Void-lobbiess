@@ -2,10 +2,11 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { FieldValue } from 'firebase-admin/firestore';
 import { profileUpdateSchema } from '@void/shared';
-import { adminAuth, bucket, db } from '../../lib/firebaseAdmin.js';
+import { adminAuth, db } from '../../lib/firebaseAdmin.js';
+import { validateImageDataUrl } from '../../lib/image.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validate.js';
-import { badRequest, notFound } from '../../lib/errors.js';
+import { notFound } from '../../lib/errors.js';
 import { serialize } from '../../lib/serialize.js';
 
 export const usersRouter = Router();
@@ -31,22 +32,18 @@ usersRouter.patch('/me', validateBody(profileUpdateSchema), async (req, res, nex
   } catch (e) { next(e); }
 });
 
-const avatarSchema = z.object({ path: z.string().max(200) });
+const avatarSchema = z.object({ image: z.string().max(40_000) });
 
-/** The browser uploads to avatars/{uid}/... (Storage rules enforce owner, image type, 2 MB). The server only accepts a path it can verify. */
-usersRouter.patch('/me/avatar', validateBody(avatarSchema), async (req, res, next) => {
+/** The browser shrinks the picture to 160x160 and sends it as a data URL. The server validates type and size. */
+usersRouter.put('/me/avatar', validateBody(avatarSchema), async (req, res, next) => {
   try {
     const uid = req.user!.uid;
-    const { path } = req.body as z.infer<typeof avatarSchema>;
-    if (!new RegExp(`^avatars/${uid}/[\\w.\\-]+$`).test(path)) throw badRequest('Invalid avatar path');
-    const [exists] = await bucket.file(path).exists();
-    if (!exists) throw badRequest('Upload not found. Try uploading again.');
-    const url = `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media`;
+    const url = validateImageDataUrl((req.body as z.infer<typeof avatarSchema>).image);
     const batch = db.batch();
     batch.set(db.doc(`users/${uid}`), { photoURL: url, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     batch.set(db.doc(`users/${uid}/public/profile`), { photoURL: url }, { merge: true });
     await batch.commit();
-    res.json({ photoURL: url });
+    res.json({ ok: true });
   } catch (e) { next(e); }
 });
 
